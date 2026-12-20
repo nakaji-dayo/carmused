@@ -16,17 +16,25 @@ import android.os.Build
  * Android 14 ではアプリごとにフルスクリーンインテントの許可が必要で、
  * 許可されていない場合は通常の通知として表示されるだけになる
  * （その場合は通知をタップすれば中継Activityは起動する）。
+ *
+ * v0.17: autoTap 引数を追加。true のときは中継Activityを自動タップ用モード
+ * （方式F）で起動し、画面点灯・キガード解除のうえで方式Fの起動処理へ進ませる。
+ * ログと PendingIntent の requestCode はモードごとに分けて区別できるようにする。
  */
 object FullScreenLauncher {
 
     private const val CHANNEL_ID = "assistant_launch"
     private const val NOTIFICATION_ID = 2
 
-    /** 通知の投稿を試みる。投稿できたら true（FSIで実際に全画面起動したかまでは判定できない）。 */
-    fun post(context: Context): Boolean {
+    /**
+     * 通知の投稿を試みる。投稿できたら true（FSIで実際に全画面起動したかまでは判定できない）。
+     * @param autoTap true なら中継Activityを自動タップ用モード（方式F）で起動する
+     */
+    fun post(context: Context, autoTap: Boolean = false): Boolean {
+        val tag = if (autoTap) "方式F中継" else "方式E"
         val manager = context.getSystemService(NotificationManager::class.java)
         if (manager == null) {
-            AppLog.log("方式E: NotificationManager が取得できません")
+            AppLog.log("$tag: NotificationManager が取得できません")
             return false
         }
         createChannel(manager)
@@ -35,21 +43,22 @@ object FullScreenLauncher {
             val canUse = try {
                 manager.canUseFullScreenIntent()
             } catch (e: Exception) {
-                AppLog.log("方式E: canUseFullScreenIntent 確認で例外: ${e.message}")
+                AppLog.log("$tag: canUseFullScreenIntent 確認で例外: ${e.message}")
                 false
             }
             AppLog.log(
-                if (canUse) "方式E: フルスクリーンインテントは許可されています"
-                else "方式E: フルスクリーンインテントが許可されていません（Android 14: 設定で許可が必要な場合があります）。通常通知として投稿します"
+                if (canUse) "$tag: フルスクリーンインテントは許可されています"
+                else "$tag: フルスクリーンインテントが許可されていません（Android 14: 設定で許可が必要な場合があります）。通常通知として投稿します"
             )
         }
 
         val launchIntent = Intent(context, AssistantLaunchActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(AssistantLaunchActivity.EXTRA_AUTO_TAP, autoTap)
         }
         val fullScreenPendingIntent = PendingIntent.getActivity(
             context,
-            0,
+            if (autoTap) 1 else 0,
             launchIntent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
@@ -64,10 +73,10 @@ object FullScreenLauncher {
             .build()
         return try {
             manager.notify(NOTIFICATION_ID, notification)
-            AppLog.log("方式E: フルスクリーンインテント通知を投稿しました")
+            AppLog.log("$tag: フルスクリーンインテント通知を投稿しました（自動タップ用モード=$autoTap）")
             true
         } catch (e: Exception) {
-            AppLog.log("方式E: 通知投稿に失敗 (${e.javaClass.simpleName}: ${e.message})")
+            AppLog.log("$tag: 通知投稿に失敗 (${e.javaClass.simpleName}: ${e.message})")
             false
         }
     }
