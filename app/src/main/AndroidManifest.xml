@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- フォアグラウンドサービス用 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Android 13+ の通知表示 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Android 12+ の Bluetooth デバイス名取得など -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- 方式E: フルスクリーンインテント通知（Android 14では設定で許可が必要な場合がある） -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- Android 11 以前の Bluetooth -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <!-- v0.5: MyMazda調査でインストール済みパッケージを列挙するため。
+         サイドロード前提のプロトタイプ専用（Play配布では制限対象のパーミッション）。 -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
+    <!-- Android 11+ のパッケージ可視性対策（v0.3）。
+         これがないと他アプリのハンドラが見えず、resolveActivity や
+         queryIntentActivities が null / 空を返す。デフォルトアシスタント
+         （Muse アプリ、実機ログで確認済みの com.facebook.aura）も宣言する。 -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.ASSIST" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VOICE_COMMAND" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <package android:name="com.facebook.aura" />
+        <!-- v0.5: MyMazda調査で共有の受け手を列挙するため -->
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="text/plain" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
+        </intent>
+    </queries>
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 方式Eの中継Activity。透明テーマで、起動直後に方式D相当を実行して終了する -->
+        <activity
+            android:name=".AssistantLaunchActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- 方式F用ユーザー補助サービス。アーム中のみ対象アプリの画面構造を読む -->
+        <service
+            android:name=".MuseAccessibilityService"
+            android:exported="false"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <service
+            android:name=".TriggerService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <!-- v0.15: 発信トリガー。発信リダイレクトサービス（Android 10以降）。
+             RoleManager.ROLE_CALL_REDIRECTION を保持している間だけシステムが
+             バインドする。トリガー番号への発信をキャンセルし、ボイスモード
+             起動パイプライン（VoiceLaunch）につなぐ。 -->
+        <service
+            android:name=".MuseCallRedirectionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_CALL_REDIRECTION_SERVICE">
+            <intent-filter>
+                <action android:name="android.telecom.CallRedirectionService" />
+            </intent-filter>
+        </service>
+
+        <!-- v0.9: 目的地送信の通知リスナー（PoiNotificationListener）は
+             v0.10 で撤去した。Muse アプリがフォアグラウンドにある状態では
+             通知が立たず検知できないため、ユーザー判断で通知方式は不採用となり、
+             画面ウォッチ方式（MuseAccessibilityService が Muse のチャット
+             画面を走査）に置き換えた。通知アクセス権限も不要になった。 -->
+
+        <!-- v0.8: レガシー経路（ACTION_MEDIA_BUTTON）の有無を確認するための
+             フォールバック受信機。受信してもキーコードをログに残すだけで、
+             処理の本流は TriggerService の MediaSession 側にある。
+             exported=true はシステムからのブロードキャストを受けるため。 -->
+        <receiver
+            android:name=".MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 外部デバイスの Bluetooth 接続を検知してサービス開始を試みる（補助経路）。
+             Android 12+ ではバックグラウンドからの FGS 開始制限により失敗する場合がある。 -->
+        <receiver
+            android:name=".BluetoothConnectionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

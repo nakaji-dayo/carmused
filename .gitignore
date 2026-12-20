@@ -1,0 +1,13 @@
+build/
+.gradle/
+.kotlin/
+local.properties
+*.iml
+.idea/
+*.jks
+*.keystore
+keystore.properties
+keystore/
+*.apk
+MAILBOX_DESIGN.md
+icon/

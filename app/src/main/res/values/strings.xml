@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">carmused</string>
+    <string name="accessibility_service_description">carmused の方式F（ボイスボタン自動タップ）用です。アームされた10秒間だけ、対象アプリの画面構造を読んでボイスモードボタンを探します。</string>
+</resources>
