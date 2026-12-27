@@ -16,7 +16,7 @@ import android.content.Context
  *
  * プロトコルは v0.9 と同一:
  *   `POI送信:<ペアリングコード>|<名称>|<緯度>|<経度>`
- * ペアリングコードの保持と重複抑止（内容ハッシュ＋10分ウィンドウ）は
+ * ペアリングコードの保持と重複抑止（内容ハッシュの履歴方式、v0.18）は
  * MailboxStore をそのまま使う（コードは上書きインストールでも引き継がれる）。
  *
  * プライバシー配慮: 走査はマーカーのパターン照合のみ。マーカー以外の
@@ -97,7 +97,7 @@ object ScreenWatch {
                 return
             }
 
-            // 重複抑止（同一内容＋10分ウィンドウ）。フロー完了後もマーカーが
+            // 重複抑止（受理履歴方式）。フロー完了後もマーカーが
             // 画面に残り続けるため、これがないと再検知してしまう。
             val hash = MailboxStore.markerHash(name, lat, lon)
             if (MailboxStore.isDuplicate(context, hash)) {
@@ -108,7 +108,7 @@ object ScreenWatch {
             PoiSpeaker.init(context)
             // v0.16: 重複抑止への記録は、自動送信が実際に開始できた場合だけにする。
             // 以前は開始前に記録していたため、ユーザー補助未接続・宛先未保持・
-            // 実行中といった開始失敗でも10分間は同じマーカーを再検知できなかった。
+            // 実行中といった開始失敗でも同じマーカーを再検知できなかった。
             val started = MyMazdaAutoFlow.startFromMailbox(context, name, lat, lon)
             if (started) {
                 MailboxStore.recordAccepted(context, hash)

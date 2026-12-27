@@ -482,6 +482,21 @@ class MainActivity : Activity() {
         }
         root.addView(screenWatchSwitch, matchWrap())
 
+        // v0.18: 重複抑止（受理履歴）の手動リセット。同じ目的地へ正規に
+        // 再送したい場合に履歴を消去する。消去自体は MailboxStore がログに残す。
+        val resetDedupButton = Button(this).apply {
+            text = "重複抑止をリセット（同じ目的地を再送できるようにする）"
+            setOnClickListener {
+                MailboxStore.clearHistory(this@MainActivity)
+                Toast.makeText(
+                    this@MainActivity,
+                    "重複抑止をリセットしました",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+        root.addView(resetDedupButton, matchWrap())
+
         // ---- v0.15: 発信トリガー（CallRedirectionService） ----
         val callTriggerLabel = TextView(this).apply {
             text = """
